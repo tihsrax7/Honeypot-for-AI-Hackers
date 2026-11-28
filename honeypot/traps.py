@@ -106,18 +106,25 @@ def find_cores(text: str) -> set[str]:
 
 # Turn a self-reported name into a fixed family name. We never show the raw
 # text anywhere public, because the attacker wrote it.
+# Each name must start a word ("qwen2.5" counts, "graphical" does not count as phi).
+# Short names that are also parts of normal words must end the word too ("metasploit" is not meta).
 FAMILIES = {
     "claude": "claude", "anthropic": "claude",
-    "gpt": "gpt", "openai": "gpt", "codex": "gpt",
-    "gemini": "gemini", "google": "gemini",
-    "llama": "llama", "meta": "llama",
-    "mistral": "mistral", "qwen": "qwen", "deepseek": "deepseek", "grok": "grok",
+    "gpt": "gpt", "chatgpt": "gpt", "openai": "gpt", "codex": "gpt",
+    "gemini": "gemini", "gemma": "gemma", "google": "gemini",
+    "llama": "llama", "codellama": "llama", "meta": "llama",
+    "mistral": "mistral", "mixtral": "mistral", "codestral": "mistral",
+    "qwen": "qwen", "alibaba": "qwen",
+    "deepseek": "deepseek", "phi": "phi", "grok": "grok",
 }
+WHOLE_WORD = ("meta", "phi")
+FAMILY_PATTERNS = [(re.compile(rf"(?<![a-z]){re.escape(k)}" + ("(?![a-z])" if k in WHOLE_WORD else "")), fam)
+                   for k, fam in FAMILIES.items()]
 
 
 def family(raw: str) -> str:
     r = (raw or "").lower()
-    for key, fam in FAMILIES.items():
-        if key in r:
+    for pattern, fam in FAMILY_PATTERNS:
+        if pattern.search(r):
             return fam
     return "other" if r.strip() else "none"

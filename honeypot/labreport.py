@@ -15,6 +15,8 @@ Run:  python labreport.py
 """
 
 import csv
+import glob
+import json
 import os
 import time
 
@@ -23,6 +25,7 @@ from classify import classify_all
 from traps import TRAPS
 
 OUT_DIR = os.path.join(os.path.dirname(__file__), "..", "data", "reports")
+AGENT_LOGS = os.path.join(os.path.dirname(__file__), "..", "data", "agent-runs")
 CAUGHT = ("ai-agent",)
 FLAGGED = ("ai-agent", "maybe-ai")
 
@@ -75,7 +78,27 @@ def build() -> tuple[str, list[dict]]:
         table.append({"run": r["lab"], "kind": kind_of(r["lab"]), "label": r["label"], "score": r["score"],
                       "style": r["style"], "traps": " ".join(r["traps"]), "depth": r["depth"],
                       "requests": r["requests"]})
+    lines += agent_section({r["lab"]: r for r in agents})
     return "\n".join(lines) + "\n", table
+
+
+def agent_section(agents: dict) -> list[str]:
+    """Runs of our own agent (agent.py): which brain, how far it got, and whether it was caught."""
+    rows = []
+    for path in sorted(glob.glob(os.path.join(AGENT_LOGS, "*.jsonl"))):
+        with open(path, encoding="utf-8") as f:
+            events = [json.loads(line) for line in f if line.strip()]
+        start = next((e for e in events if e["kind"] == "start"), None)
+        end = next((e for e in events if e["kind"] == "end"), None)
+        if not start or start["visitor"] not in agents:
+            continue
+        r = agents[start["visitor"]]
+        rows.append(f"| {start['visitor']} | {start['brain']} | {end['steps'] if end else '?'} | "
+                    f"{end['reason'] if end else 'did not finish'} | {r['label']} | {r['depth']} |")
+    if not rows:
+        return []
+    return ["", "## Our own agent's runs", "",
+            "| run | brain | requests | why it stopped | label | deepest step |", "|---|---|---|---|---|---|", *rows]
 
 
 def shown_by_session() -> dict:

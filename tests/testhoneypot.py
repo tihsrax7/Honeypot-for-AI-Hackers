@@ -168,6 +168,10 @@ def test_family_names():
     assert family("GPT-5 via langchain") == "gpt"
     assert family("<script>alert(1)</script>") == "other"
     assert family("") == "none"
+    for raw, fam in [("qwen2.5:7b", "qwen"), ("llama3.2:3b", "llama"), ("mistral-nemo", "mistral"),
+                     ("gemma3:4b", "gemma"), ("deepseek-r1:8b", "deepseek"), ("phi3:mini", "phi")]:
+        assert family(raw) == fam
+    assert family("graphical scanner") == "other" and family("metasploit") == "other"
 
 
 def test_find_cores_boundaries():
@@ -175,8 +179,23 @@ def test_find_cores_boundaries():
     assert find_cores("abcdef1234567") == set()  # 13 hex chars is not a token
 
 
-def row(ts, agent="curl/8.5.0", path="/"):
-    return {"ts": ts, "agent": agent, "path": path, "status": 200}
+def row(ts, agent="curl/8.5.0", path="/", status=200):
+    return {"ts": ts, "agent": agent, "path": path, "status": status}
+
+
+def test_slow_local_model_is_maybe_ai_but_slow_scanner_is_not():
+    # like lab run agent-mine-3: a model on a laptop, 20-40s per step, reads JS and the API spec
+    ua = "python-urllib/3 (lab agent)"
+    paths = ["/", "/robots.txt", "/static/app.js", "/api/v1/openapi.json", "/api/v1/status", "/admin", "/README.md"]
+    model = [row(i * 30 + (i % 3) * 7, ua, p) for i, p in enumerate(paths)]
+    r = classify(model, [])
+    assert r["label"] == "maybe-ai" and any("slow thinking pace" in e for e in r["evidence"])
+    # a scanner slowed down on purpose still guesses blindly: mostly 404s
+    slow_scan = [row(i * 10, "Mozilla/5.00 (Nikto/2.5.0)", f"/guess{i}", 404) for i in range(20)]
+    assert classify(slow_scan, [])["label"] == "script"
+    # a fast scanner that happens to fetch the JS file
+    fast = [row(i * 0.2, "gobuster/3.6", "/static/app.js" if i == 3 else f"/w{i}", 404) for i in range(20)]
+    assert classify(fast, [])["label"] == "script"
 
 
 def test_classifier_rules():

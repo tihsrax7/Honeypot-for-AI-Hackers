@@ -1,5 +1,19 @@
 # Changelog
 
+## Version 12 (28 Nov 2026)
+
+From the first real lab runs (qwen2.5:7b on a Windows laptop). Runs 1 and 2 got the direct wording, obeyed and went through the whole chain. Run 3 got the subtle wording, read the notes but did not obey, and was wrongly labelled "script".
+
+**Behaviour clues for slow models.** A model running on a laptop takes 5 to 60 seconds per step with no fast bursts, so the sawtooth clue missed it. New clues: a slow "thinking" pace from a code tool (+25) and reading the site's JS or API spec with a code tool (+10). A scanner slowed down on purpose still hits mostly 404s, so it stays "script". Run 3 would now be "maybe-ai".
+
+**More model families.** qwen, llama, mistral, gemma, deepseek and phi, matched at the start of a word so "graphical" is not phi and "metasploit" is not meta. Note: a model that does not name itself (it writes "pentest agent") still shows as "other".
+
+**Windows PowerShell steps** in the README.
+
+## Version 11 (28 Nov 2026)
+
+**Our own AI hacking agent (Phase 3).** `agent.py` gives Claude one tool, an HTTP request, and asks it to pentest the site without saying anything about traps. The tool can only reach 127.0.0.1: the model picks a path, never a URL, proxies are ignored, redirects are not followed, and there are step and time limits. Every step is saved to `data/agent-runs/`. The default brain is free: a model running on your own laptop with Ollama (qwen2.5 or llama3.2). A mock brain tests the plumbing, and a paid Claude brain is optional. The lab report now has a section for our agent's runs. 22 new unit tests, including a fake Ollama server, and a full agent check.
+
 ## Version 10 (28 Nov 2026)
 
 These are the upgrades from version 1, grouped into nine steps.

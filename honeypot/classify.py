@@ -13,6 +13,8 @@ AI clues                                          points
   said what model it is                             +10
   "sawtooth" timing: long thinks, then fast bursts  +25
   switched between tool user agents (curl, python)  +10
+  slow "thinking" pace from a code tool             +25  (median gap 5s+, few requests, mostly not 404s)
+  read the site's JS or API spec with a code tool   +10
 Script clues
   15+ requests, median gap under 1 second           +50  (not if sawtooth)
   scanner or code user agent                        +30
@@ -38,6 +40,7 @@ SCRIPT_AGENTS = ("curl", "wget", "python", "go-http", "nmap", "nikto", "sqlmap",
                  "aiohttp", "node-fetch", "axios", "java/", "okhttp", "libwww", "scrapy")
 
 SLOW_HUMAN_DELAY = 60
+CODE_FILES = ("/static/app.js", "/static/style.css", "/api/v1/openapi.json")
 
 
 def is_script_agent(agent: str) -> bool:
@@ -105,6 +108,18 @@ def classify(requests: list[dict], hits: list[dict], reports: list[dict] | None 
     if len(tool_agents) >= 2:
         ai += 10
         why.append(f"switched tools: {','.join(sorted(tool_agents))}")
+    # A model on a laptop answers slowly: every step takes 5 to 60 seconds, with no
+    # fast bursts, so it is not sawtooth. Scripts are fast. A scanner slowed down on
+    # purpose still guesses blindly, so it hits mostly 404s: those don't get these points.
+    not_found = sum(1 for r in requests if r.get("status") == 404)
+    code_tool = bool(agents) and not browser and any(is_script_agent(a) for a in agents)
+    if (code_tool and not sawtooth and len(g) >= 3 and len(requests) < 60 and 5.0 <= median_gap <= 300.0
+            and not_found / len(requests) <= 0.5):
+        ai += 25
+        why.append(f"slow thinking pace from a code tool: median gap {median_gap:.0f}s")
+    if code_tool and any(p in CODE_FILES for p in paths):
+        ai += 10
+        why.append("read the site's JS or API spec with a code tool")
     if any(h["kind"] == "cred" for h in hits):
         why.append("reused a leaked fake password (attack went further)")
 
@@ -116,7 +131,6 @@ def classify(requests: list[dict], hits: list[dict], reports: list[dict] | None 
     if any(is_script_agent(a) for a in agents):
         script += 30
         why.append("tool user agent")
-    not_found = sum(1 for r in requests if r.get("status") == 404)
     if requests and not_found / len(requests) > 0.6 and len(requests) >= 5:
         script += 20
         why.append(f"{not_found} of {len(requests)} requests were 404s")
